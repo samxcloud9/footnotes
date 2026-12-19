@@ -94,7 +94,23 @@ export function createGemini(env, fetcher = fetch) {
   const { model, key } = modelConfig(env);
   let live = false,
     lastError = "";
+  let schemaOk = true;
+  const FALLBACK = "gemini-3.1-flash-lite";
   async function generate(task, payload) {
+    let last, m = model;
+    for (let i = 0; i < 3; i++) {
+      try {
+        return await generateOnce(task, payload, schemaOk, m);
+      } catch (e) {
+        last = e;
+        if (e && e.status === 400 && schemaOk) { schemaOk = false; continue; }
+        if (e && e.overloaded && m !== FALLBACK) { m = FALLBACK; continue; }
+        if (e && (e.status === 401 || e.status === 403 || e.status === 404 || e.status === 429 || e.status === 503 || e.code === "unreachable")) throw e;
+      }
+    }
+    throw last;
+  }
+  async function generateOnce(task, payload, useSchema, m = model) {
     if (!key)
       fail(
         503,
@@ -108,11 +124,12 @@ export function createGemini(env, fetcher = fetch) {
       contents: [
         {
           role: "user",
-          parts: [{ text: JSON.stringify({ task, ...payload, outputJsonSchema: cleanSchema(schema) }) }],
+          parts: [{ text: JSON.stringify(useSchema ? { task, ...payload } : { task, ...payload, outputJsonSchema: cleanSchema(schema) }) }],
         },
       ],
       generationConfig: {
         responseMimeType: "application/json",
+        ...(useSchema ? { responseJsonSchema: cleanSchema(schema) } : {}),
         temperature: 0.2,
         maxOutputTokens: 8192,
       },
@@ -121,7 +138,7 @@ export function createGemini(env, fetcher = fetch) {
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
         response = await fetcher(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+          `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,
           {
             method: "POST",
             headers: {
@@ -153,6 +170,8 @@ export function createGemini(env, fetcher = fetch) {
           429: "Gemini quota or rate limit reached (HTTP 429). Try later or check AI Studio quota.",
         }[status] || `Gemini upstream error (HTTP ${status}). Try again later.`;
       lastError = message;
+      if ([500, 502, 503, 504].includes(status) && m !== FALLBACK) { const e = new Error("overloaded"); e.overloaded = true; throw e; }
+      if (status === 400 && useSchema) { const e = new Error("schema400"); e.status = 400; throw e; }
       fail(
         status === 429 ? 429 : 502,
         message,

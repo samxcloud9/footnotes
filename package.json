@@ -3,6 +3,7 @@
   "private": true,
   "dependencies": {
     "@supabase/supabase-js": "2.120.1",
+    "@vercel/blob": "^3.0.0",
     "ical.js": "2.2.1",
     "lucide-react": "1.94.0",
     "papaparse": "5.7.2",

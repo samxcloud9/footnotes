@@ -303,9 +303,8 @@ async function readBody(req) {
 }
 export function createApi(
   env = process.env,
-  { gemini = createGemini(env) } = {},
+  { gemini = createGemini(env), sessions = new Map() } = {},
 ) {
-  const sessions = new Map();
   let activeCalls = 0;
   const globalCalls = [];
   const creates = [];
