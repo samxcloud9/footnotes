@@ -129,7 +129,7 @@ export function MyStory() {
                     className="mt-2 w-full resize-none [field-sizing:content] bg-transparent text-lg leading-relaxed text-ink/80 focus:outline-none"
                   />
                   {priv && (
-                    <p className="mt-1 flex items-center gap-2 font-mono text-xs text-ink/60">
+                    <p className="mt-1 flex items-center gap-2 font-mono text-xs text-ink/70">
                       <span className="inline-block h-3 w-12 bg-ink" /> Left out
                       of every export
                     </p>
@@ -144,7 +144,7 @@ export function MyStory() {
           aria-label="Share card preview"
           className="xl:sticky xl:top-36 xl:self-start"
         >
-          <p className="label mb-4 text-ink/60">( Share card preview )</p>
+          <p className="label mb-4 text-ink/70">( Share card preview )</p>
           <div className="relative mx-auto aspect-[4/5] max-w-[440px] overflow-hidden rounded-slip bg-[#EEE3D2]">
             <img
               src="/assets/share-card.webp"
@@ -152,7 +152,7 @@ export function MyStory() {
               className="photo-blend absolute inset-0 h-full w-full object-cover"
             />
             <div className="absolute inset-[11%_14%_12%] flex flex-col">
-              <p className="label text-[10px] text-ink/60">
+              <p className="label text-[10px] text-ink/70">
                 My year in footnotes
               </p>
               <p className="mt-3 font-display text-[clamp(1.4rem,3.2vw,1.9rem)] font-extrabold leading-[1] tracking-[-0.03em]">
@@ -233,7 +233,7 @@ function StoryStarter({ onDone }: { onDone: (s: Story) => void }) {
         dek="A first draft is written from your insights. Anything you marked private is never used in it."
       />
       <fieldset className="border-t border-ink pt-8">
-        <legend className="label mb-4 text-ink/60">( Choose a voice )</legend>
+        <legend className="label mb-4 text-ink/70">( Choose a voice )</legend>
         <div className="grid max-w-3xl gap-3 sm:grid-cols-3">
           {tones.map((t) => (
             <label

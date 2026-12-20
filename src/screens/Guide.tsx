@@ -111,7 +111,7 @@ export function Guide({ onRestartTour }: { onRestartTour: () => void }) {
         <div className="mt-8 grid gap-px overflow-hidden rounded-slip bg-ink/15 md:grid-cols-3">
           {SAMPLE_PERSONAS.map((p) => (
             <article key={p.id} className="flex flex-col bg-cream p-6">
-              <p className="label text-ink/55">
+              <p className="label text-ink/70">
                 {p.mode === "team" ? "Team" : "Individual"} · sample input
               </p>
               <h3 className="mt-3 font-display text-3xl font-extrabold tracking-[-0.03em]">
@@ -119,7 +119,7 @@ export function Guide({ onRestartTour }: { onRestartTour: () => void }) {
               </h3>
               <p className="voice text-xl text-ink/75">{p.role}</p>
               <p className="mt-3 text-ink/75">{p.blurb}</p>
-              <ul className="mt-4 space-y-1 font-mono text-xs text-ink/65">
+              <ul className="mt-4 space-y-1 font-mono text-xs text-ink/70">
                 {p.files.map((f) => (
                   <li key={f.name}>▸ {f.name}</li>
                 ))}
@@ -148,7 +148,7 @@ export function Guide({ onRestartTour }: { onRestartTour: () => void }) {
           <div className="mt-6 grid gap-4 lg:grid-cols-2">
             {preview.files.map((f) => (
               <figure key={f.name} className="slip slip-torn animate-slip p-4">
-                <figcaption className="mb-2 font-mono text-xs uppercase tracking-[0.12em] text-ink/60">
+                <figcaption className="mb-2 font-mono text-xs uppercase tracking-[0.12em] text-ink/70">
                   Sample input · {f.name}
                 </figcaption>
                 <pre className="max-h-64 overflow-auto whitespace-pre-wrap font-mono text-xs leading-relaxed">

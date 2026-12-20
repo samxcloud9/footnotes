@@ -10,7 +10,7 @@
 export const color = {
   cream: '#F2E6D2', creamDeep: '#E9DAC0', creamLight: '#F7EFE2',
   ink: '#1B1A22', inkSoft: '#26242E',
-  ember: '#E46826', emberDeep: '#B84E16', emberLight: '#F08A4F',
+  ember: '#E46826', emberDeep: '#9C4210', emberLight: '#F08A4F',
   moss: '#4F6B4A',
 } as const;
 

@@ -89,7 +89,12 @@ export interface YearOverview {
 export interface PerceptionGap {
   id: string;
   belief: string;
+  /** Full finding (may be several sentences): set in body size. */
   finding: string;
+  /** Short model-written verdict (the belief-test insight's title): safe for display type. */
+  headline?: string;
+  /** Plain admission about the evidence, shown separately. */
+  caveat?: string;
   insightId: string;
 }
 

@@ -10,6 +10,7 @@ import { Reveal } from "../components/ui/Reveal";
 import { Asterisk } from "../components/brand/Asterisk";
 import { useInsightActions } from "../hooks/useInsightActions";
 import type { Insight, PerceptionGap } from "../types/domain";
+import { isShort, splitLead } from "../lib/text";
 
 const filters: { id: Insight["kind"] | "all"; label: string }[] = [
   { id: "all", label: "Everything" },
@@ -49,6 +50,9 @@ export function Discover() {
         />
       </>
     );
+  // Only offer filters for kinds that actually have insights.
+  const present = new Set((insights.data ?? []).map((i) => i.kind));
+  const visibleFilters = filters.filter((f) => f.id === "all" || present.has(f.id));
   const list = (insights.data ?? []).filter(
     (i) => filter === "all" || i.kind === filter,
   );
@@ -73,7 +77,7 @@ export function Discover() {
           aria-label="Filter insights"
           className="mb-4 flex flex-wrap gap-2"
         >
-          {filters.map((f) => (
+          {visibleFilters.map((f) => (
             <button
               key={f.id}
               aria-pressed={filter === f.id}
@@ -154,24 +158,31 @@ function BeliefTester({
         className="mt-10 grid gap-3 border-t border-ink pt-6 md:grid-cols-[1fr_auto] md:items-end"
       >
         <label className="block">
-          <span className="label mb-2 block text-ink/60">
+          <span className="label mb-2 block text-ink/70">
             ( Test a belief about your year )
           </span>
           <input
             value={belief}
             onChange={(e) => setBelief(e.target.value)}
-            placeholder="I do my best work under pressure."
-            className="voice w-full border-b border-ink/30 bg-transparent pb-2 text-[clamp(1.5rem,3vw,2.4rem)] placeholder:text-ink/30 focus:border-ink focus:outline-none"
+            placeholder="I work best under pressure."
+            aria-describedby="belief-hint"
+            className="voice w-full text-ellipsis border-b border-ink/30 bg-transparent pb-2 text-[clamp(1.5rem,3vw,2.4rem)] placeholder:text-ink/60 focus:border-ink focus:outline-none"
           />
         </label>
         <Button
           type="submit"
           loading={busy}
           disabled={belief.trim().length < 6}
+          className="disabled:!cursor-not-allowed disabled:!bg-transparent disabled:!opacity-100 disabled:!text-ink/70 disabled:shadow-none disabled:ring-1 disabled:ring-inset disabled:ring-ink/30"
           arrow
         >
           Check the evidence
         </Button>
+        <p id="belief-hint" className="text-sm text-ink/70 md:col-span-2">
+          {belief.trim().length < 6
+            ? "Write a belief in a few words to test it."
+            : "The model checks it against every entry and shows the receipts."}
+        </p>
         {err && (
           <p role="alert" className="text-sm text-[#9F2E12] md:col-span-2">
             {err}
@@ -209,7 +220,7 @@ export function PerceptionGapView({
               role="tab"
               aria-selected={k === i}
               onClick={() => setI(k)}
-              className={`h-11 min-w-[44px] px-3 font-mono text-sm transition-colors ${k === i ? "text-ember" : "text-cream/50 hover:text-cream"}`}
+              className={`h-11 min-w-[44px] px-3 font-mono text-sm transition-colors ${k === i ? "text-ember" : "text-cream/75 hover:text-cream"}`}
             >
               {String(k + 1).padStart(2, "0")}
             </button>
@@ -221,8 +232,8 @@ export function PerceptionGapView({
         className="grid items-stretch gap-0 lg:grid-cols-[1fr_auto_1fr]"
       >
         <Reveal className="is-in">
-          <p className="label mb-4 text-cream/55">You believed</p>
-          <p className="font-display text-[clamp(1.75rem,3.8vw,3.4rem)] font-extrabold leading-[1] tracking-[-0.035em] text-cream/55">
+          <p className="label mb-4 text-cream/75">You believed</p>
+          <p className={`font-display font-extrabold tracking-[-0.035em] text-cream/75 ${isShort(g.belief) ? "text-[clamp(1.75rem,3.8vw,3.4rem)] leading-[1]" : "text-2xl leading-snug"}`}>
             “{g.belief}”
           </p>
         </Reveal>
@@ -234,11 +245,36 @@ export function PerceptionGapView({
         </div>
         <div className="animate-slip" style={{ animationDelay: "200ms" }}>
           <p className="label mb-4 text-ember">The evidence says</p>
-          <p className="voice text-[clamp(2rem,4.2vw,3.8rem)] leading-[1.02]">
-            {g.finding}
-          </p>
+          <GapFinding gap={g} />
         </div>
       </div>
     </section>
+  );
+}
+
+/** Short verdict in display serif; the full finding in body size beneath it. */
+function GapFinding({ gap }: { gap: PerceptionGap }) {
+  const short = gap.headline && isShort(gap.headline) ? gap.headline : null;
+  const { lead, rest } = short
+    ? { lead: short, rest: gap.finding }
+    : splitLead(gap.finding);
+  return (
+    <>
+      {lead && (
+        <p className="voice text-[clamp(1.9rem,3.6vw,3.2rem)] leading-[1.04]">
+          {lead}
+        </p>
+      )}
+      {rest && rest !== lead && (
+        <p className={`max-w-[58ch] text-lg leading-relaxed text-cream/85 ${lead ? "mt-5" : ""}`}>
+          {rest}
+        </p>
+      )}
+      {gap.caveat && (
+        <p className="mt-4 max-w-[58ch] border-l-2 border-cream/40 pl-3 text-sm text-cream/80">
+          <b>Evidence limitation:</b> {gap.caveat}
+        </p>
+      )}
+    </>
   );
 }

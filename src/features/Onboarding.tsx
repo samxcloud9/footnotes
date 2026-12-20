@@ -56,12 +56,12 @@ export function Onboarding({
   return (
     <Dialog open={open} onClose={finish} title={s.title} kicker={s.kicker}>
       <div key={i} className="animate-slip">
-        <div className="mb-6 flex aspect-[16/9] items-center justify-center overflow-hidden rounded-slip bg-[#ECE2D1]">
+        <div className="mb-6 flex aspect-[16/9] items-center justify-center overflow-hidden">
           {s.img ? (
             <img
               src={s.img}
               alt=""
-              className="photo-blend h-full w-full object-cover"
+              className="photo-soft h-full w-full object-contain"
             />
           ) : (
             <p className="px-6 text-center font-display text-[clamp(1.4rem,4vw,2rem)] font-extrabold leading-tight tracking-[-0.03em]">
@@ -112,7 +112,7 @@ export function Onboarding({
         </div>
         <button
           onClick={finish}
-          className="mt-4 min-h-[44px] text-sm text-ink/60 underline underline-offset-4"
+          className="mt-4 min-h-[44px] text-sm text-ink/70 underline underline-offset-4"
         >
           Skip walkthrough
         </button>

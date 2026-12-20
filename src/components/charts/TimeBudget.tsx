@@ -17,7 +17,7 @@ export function TimeBudget({ items, available }: { items: PlanItem[]; available:
       </div>
       <figcaption className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-xs">
         {cats.map(({ c, h }) => <span key={c} className="flex items-center gap-2"><i className={`inline-block h-2.5 w-2.5 ${tone[c]}`} />{names[c]} {h} h</span>)}
-        <span className={`ml-auto ${over ? 'font-semibold text-[#9F2E12]' : 'text-ink/60'}`}>{used} / {available} h a week{over ? ' — over budget' : ` · ${available - used} h unplanned`}</span>
+        <span className={`ml-auto ${over ? 'font-semibold text-[#9F2E12]' : 'text-ink/70'}`}>{used} / {available} h a week{over ? ' — over budget' : ` · ${available - used} h unplanned`}</span>
       </figcaption>
     </figure>
   );

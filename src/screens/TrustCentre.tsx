@@ -148,7 +148,7 @@ export function TrustCentre() {
       >
         <div className="grid gap-12 lg:grid-cols-2">
           <div>
-            <h2 id="engine" className="label mb-4 text-cream/60">
+            <h2 id="engine" className="label mb-4 text-cream/75">
               ( The AI, honestly )
             </h2>
             <p className="font-display text-[clamp(1.75rem,3.4vw,2.8rem)] font-extrabold leading-[1.02] tracking-[-0.03em]">

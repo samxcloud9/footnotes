@@ -341,6 +341,31 @@ export function redact(text, p) {
           "$1[amount redacted]",
         );
 }
+/**
+ * Display excerpt: drop markdown heading markers, list bullets, quote and emphasis markers, and a
+ * leading line that only repeats the entry's date (the date is shown beside the excerpt already).
+ * The model still receives the raw text.
+ */
+export function cleanExcerpt(text, date) {
+  const lines = String(text)
+    .split(/\r?\n/)
+    .map((l) =>
+      l
+        .replace(/^\s{0,3}#{1,6}\s+/, "")
+        .replace(/^\s*>\s?/, "")
+        .replace(/^\s*(?:[-*+•]|\d+[.)])\s+/, "")
+        .replace(/(\*\*|__)(.+?)\1/g, "$2")
+        .trim(),
+    )
+    .filter(Boolean);
+  if (lines.length && date && lines[0].startsWith(date)) {
+    const rest = lines[0].slice(date.length).replace(/^[\s·:–—-]+/, "").trim();
+    if (rest) lines[0] = rest;
+    else lines.shift();
+  }
+  if (lines.length > 1 && /^\d{4}-\d{2}-\d{2}\s*$/.test(lines[0])) lines.shift();
+  return lines.join(" ").replace(/\s{2,}/g, " ").trim();
+}
 export function evidencePool(s, story = false) {
   const result = [];
   for (const src of s.sources) {
@@ -366,7 +391,7 @@ export function evidencePool(s, story = false) {
         month: r.month,
         locator: r.locator,
         excerpt: src.permissions.allowQuotes
-          ? text
+          ? cleanExcerpt(text, r.date) || text
           : "[Excerpt hidden by source permission]",
         private: false,
         modelText: text,

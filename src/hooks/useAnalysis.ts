@@ -1,10 +1,45 @@
 import { useCallback, useState } from "react";
 import { useFootnotes, useResource } from "../services/FootnotesProvider";
 import {
+  SAMPLE_PERSONAS,
   sampleFilesAsFiles,
   type SamplePersona,
 } from "../samples/sampleInputs";
 import type { AnalysisResult } from "../services/adapter";
+import type { Source } from "../types/domain";
+import { confirmDialog } from "../components/ui/ConfirmHost";
+import { ONBOARDED_KEY } from "../features/Onboarding";
+
+const SAMPLE_FILE_NAMES = new Set(
+  SAMPLE_PERSONAS.flatMap((p) => p.files.map((f) => f.name)),
+);
+/** Sources the user brought themselves (not a fictional sample's files, not the landing paste box). */
+const ownSources = (sources: Source[]) =>
+  sources.filter(
+    (s) => !SAMPLE_FILE_NAMES.has(s.name) && s.name !== "pasted-notes.md",
+  );
+/** Someone who runs an analysis has started using the app: never interrupt results with the tour. */
+const markOnboarded = () => {
+  try {
+    localStorage.setItem(ONBOARDED_KEY, "1");
+  } catch {
+    /* private mode */
+  }
+};
+/** Ask before replacing files the user uploaded; sample data is replaced without asking. */
+async function confirmReplace(existing: Source[], what: string) {
+  const own = ownSources(existing);
+  if (!own.length) return true;
+  return confirmDialog({
+    title: "Replace your own files?",
+    body: `You have ${own.length} file${own.length === 1 ? "" : "s"} of your own in this session (${own
+      .slice(0, 3)
+      .map((s) => s.name)
+      .join(", ")}${own.length > 3 ? ", …" : ""}). ${what} removes them and their insights from this session. Save a cloud backup first if you want to keep them.`,
+    confirmLabel: "Replace my files",
+    cancelLabel: "Keep my files",
+  });
+}
 
 const SAMPLE_KEY = "footnotes.sample.v1";
 export const getActiveSample = (): string | null => {
@@ -44,15 +79,12 @@ export function useAnalysis() {
   const uploadAndAnalyse = useCallback(
     async (files: File[], sampleName: string | null) => {
       try {
+        markOnboarded();
         const existing = await adapter.listSources();
         const active = getActiveSample();
         if (existing.length && (sampleName || active)) {
-          if (
-            !window.confirm(
-              "Start a separate review? The current guest data will be replaced. Back it up first if needed.",
-            )
-          )
-            throw new Error("Cancelled.");
+          if (!(await confirmReplace(existing, "Starting this review")))
+            throw new Error("Cancelled. Your files were kept.");
           await adapter.deleteAllData();
         }
         if (sampleName) {
@@ -101,15 +133,14 @@ export function useAnalysis() {
 
   const loadSample = useCallback(
     async (p: SamplePersona) => {
+      markOnboarded();
       const existing = await adapter.listSources();
       if (
         existing.length &&
-        !window.confirm(
-          "Replace the current session with this fictional sample? Save a cloud backup first if needed.",
-        )
+        !(await confirmReplace(existing, `Loading ${p.name}’s sample year`))
       )
-        throw new Error("Sample cancelled.");
-      await adapter.deleteAllData();
+        throw new Error("Sample cancelled. Your files were kept.");
+      if (existing.length) await adapter.deleteAllData();
       await adapter.saveProfile({ name: p.name, mode: p.mode, year: 2026 });
       setActiveSample(p.name);
       invalidate();

@@ -51,7 +51,7 @@ export function Dialog({ open, onClose, title, kicker, children, placement = 'ce
       >
         <header className="flex items-start justify-between gap-4 border-b border-ink/15 px-6 pb-4 pt-5 sm:px-8">
           <div>
-            {kicker && <p className="label mb-1 text-ink/60">{kicker}</p>}
+            {kicker && <p className="label mb-1 text-ink/70">{kicker}</p>}
             <h2 id="dlg-title" className="h3">{title}</h2>
           </div>
           <button onClick={onClose} className="-mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-ink/10" aria-label="Close">

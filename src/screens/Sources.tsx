@@ -205,7 +205,7 @@ export function Sources() {
         <img
           src="/assets/receipt-roll.webp"
           alt=""
-          className="photo-blend pointer-events-none absolute -right-6 top-1/2 hidden h-[130%] -translate-y-1/2 opacity-70 lg:block"
+          className="photo-soft pointer-events-none absolute -right-6 top-1/2 hidden h-[130%] -translate-y-1/2 opacity-70 lg:block"
         />
         <UploadCloud size={30} aria-hidden />
         <p className="h3 max-w-md">Drop files here</p>
@@ -278,7 +278,7 @@ export function Sources() {
                     </span>
                     <div className="min-w-0">
                       <p className="truncate text-lg font-semibold">{s.name}</p>
-                      <p className="font-mono text-xs uppercase tracking-[0.12em] text-ink/60">
+                      <p className="font-mono text-xs uppercase tracking-[0.12em] text-ink/70">
                         {s.kind} · {fmt(s.sizeBytes)}
                         {s.itemCount ? ` · ${s.itemCount} entries` : ""} ·{" "}
                         {s.status}
@@ -288,7 +288,7 @@ export function Sources() {
                       )}
                       <button
                         onClick={() => setConfirm(s)}
-                        className="mt-2 inline-flex min-h-[40px] items-center gap-1.5 text-sm font-semibold text-ink/60 hover:text-[#9F2E12]"
+                        className="mt-2 inline-flex min-h-[40px] items-center gap-1.5 text-sm font-semibold text-ink/70 hover:text-[#9F2E12]"
                       >
                         <Trash2 size={14} /> Remove
                       </button>

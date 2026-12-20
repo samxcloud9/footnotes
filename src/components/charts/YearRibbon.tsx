@@ -42,7 +42,7 @@ export function YearRibbon({ months, selected, onSelect, highlighted = [] }: Yea
               </span>
               {hi && <span aria-hidden className="absolute -top-5 left-1/2 -translate-x-1/2 font-display text-lg font-extrabold leading-none text-ember">*</span>}
             </span>
-            <span className={`font-mono text-[10px] uppercase tracking-[0.1em] sm:text-xs ${sel ? 'text-ink' : 'text-ink/55'}`}>{m.label}</span>
+            <span className={`font-mono text-[10px] uppercase tracking-[0.1em] sm:text-xs ${sel ? 'text-ink' : 'text-ink/70'}`}>{m.label}</span>
           </button>
         );
       })}

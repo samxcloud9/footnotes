@@ -23,7 +23,7 @@ body::after {
 
 @layer components {
   .label { @apply font-mono uppercase text-[0.8125rem] tracking-label; }
-  .index { @apply font-mono text-[0.8125rem] tracking-[0.12em] opacity-60; }
+  .index { @apply font-mono text-[0.8125rem] tracking-[0.12em] opacity-80; }
   .voice { @apply font-serif italic font-normal tracking-[-0.01em]; }
   .display { @apply font-display font-extrabold leading-[0.88] tracking-tightest; }
   .h1 { @apply font-display font-extrabold tracking-[-0.04em] leading-[0.92] text-[clamp(2.75rem,6.4vw,6.5rem)]; }
@@ -39,6 +39,20 @@ body::after {
   .slip-torn { -webkit-mask: linear-gradient(#000 0 0) top/100% calc(100% - 8px) no-repeat, radial-gradient(circle 5px at 50% 100%, transparent 98%, #000) bottom/12px 9px repeat-x;
                mask: linear-gradient(#000 0 0) top/100% calc(100% - 8px) no-repeat, radial-gradient(circle 5px at 50% 100%, transparent 98%, #000) bottom/12px 9px repeat-x; padding-bottom: 1.25rem; }
   .photo-blend { mix-blend-mode: multiply; }
+  /* Photos sit ON the page: multiply into the cream and fade all four edges to nothing, so no rectangle shows. */
+  .photo-soft {
+    mix-blend-mode: multiply;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent), linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
+    -webkit-mask-composite: source-in;
+            mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent), linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
+            mask-composite: intersect;
+  }
+  /* On ink grounds multiply would sink the photo: keep its colour and let it dissolve into the dark. */
+  .photo-soft-dark {
+    -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 28%, rgba(0,0,0,.6) 55%, transparent 86%);
+            mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 28%, rgba(0,0,0,.6) 55%, transparent 86%);
+  }
+
 }
 
 /* ── Motion system: one ease, fade-up reveal, plays once ───────── */

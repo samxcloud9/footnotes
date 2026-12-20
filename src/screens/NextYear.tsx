@@ -69,7 +69,7 @@ export function NextYear() {
 
       <section className="grid gap-8 border-t border-ink pt-8 lg:grid-cols-[1fr_360px]">
         <label className="block">
-          <span className="label mb-3 block text-ink/60">
+          <span className="label mb-3 block text-ink/70">
             ( Intention for {plan.year} )
           </span>
           <textarea
@@ -80,7 +80,7 @@ export function NextYear() {
           />
         </label>
         <label className="block">
-          <span className="label mb-3 block text-ink/60">
+          <span className="label mb-3 block text-ink/70">
             ( Hours you really have each week )
           </span>
           <input
@@ -134,7 +134,7 @@ export function NextYear() {
                         onChange={(e) => patch(i.id, { title: e.target.value })}
                         className="w-full bg-transparent text-lg font-semibold focus:outline-none focus-visible:underline"
                       />
-                      <p className="mt-0.5 text-sm text-ink/65">
+                      <p className="mt-0.5 text-sm text-ink/70">
                         <span className="text-ember-deep">*</span> {i.why}
                       </p>
                     </div>
@@ -177,7 +177,7 @@ export function NextYear() {
                             items: plan.items.filter((x) => x.id !== i.id),
                           })
                         }
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-full text-ink/50 hover:bg-ink/10 hover:text-ink"
+                        className="inline-flex h-10 w-10 items-center justify-center rounded-full text-ink/70 hover:bg-ink/10 hover:text-ink"
                       >
                         <Trash2 size={16} />
                       </button>
@@ -252,7 +252,7 @@ function PlanStarter({ onDone }: { onDone: (p: NextYearPlan) => void }) {
         className="grid max-w-3xl gap-8 border-t border-ink pt-8"
       >
         <label className="block">
-          <span className="label mb-3 block text-ink/60">
+          <span className="label mb-3 block text-ink/70">
             ( Hours you really have each week )
           </span>
           <input
@@ -267,14 +267,14 @@ function PlanStarter({ onDone }: { onDone: (p: NextYearPlan) => void }) {
           />
         </label>
         <label className="block">
-          <span className="label mb-3 block text-ink/60">
+          <span className="label mb-3 block text-ink/70">
             ( An intention, if you have one — optional )
           </span>
           <input
             value={intention}
             onChange={(e) => setIntention(e.target.value)}
             placeholder="Protect the mornings."
-            className="voice w-full border-b border-ink/30 bg-transparent pb-2 text-3xl placeholder:text-ink/30 focus:border-ink focus:outline-none"
+            className="voice w-full border-b border-ink/30 bg-transparent pb-2 text-3xl placeholder:text-ink/60 focus:border-ink focus:outline-none"
           />
         </label>
         <div>

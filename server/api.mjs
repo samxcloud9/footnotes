@@ -411,7 +411,7 @@ export function createApi(
         records: inputRecords(pool),
         userContext: s.context,
         instruction:
-          "Identify 1–9 distinct grounded insights across patterns, drains, blind spots, wins or turning points as available. Cite every claim with record IDs. Supply only month summaries for months with dated/labelled evidence and cite IDs from that month. Include events only when an exact date is recorded. Headline and footnote must both be grounded; no invented beliefs. State coverage limitations.",
+          "Identify 5 to 7 distinct grounded insights (fewer only when there are very few records). Cover each kind wherever the evidence supports it: a drain, a turning point, a blind spot, a quiet win, and a recurring pattern. A finding with sparse evidence still belongs in the list with confidence \"thin\" and a plain caveat explaining what is missing. Order insights by strength of evidence. Speak to the person as \"you\". Titles: short sentence case, under 12 words. Cite every claim with record IDs. Supply only month summaries for months with dated/labelled evidence and cite IDs from that month. Include events only when an exact date is recorded. Headline and footnote must both be grounded; no invented beliefs. State coverage limitations.",
       });
       const insights = r.insights.map((raw) => makeInsight(raw, pool)),
         year = buildYear(s, pool, r);
@@ -431,14 +431,16 @@ export function createApi(
         belief,
         records: inputRecords(pool),
         instruction:
-          "Test the user-stated belief against supporting and contradictory evidence. Be explicit when it cannot be tested.",
+          "Test the belief the person stated (it is quoted in `belief`) against supporting and contradictory evidence. Title: a short sentence-case verdict addressed to them, under 12 words (e.g. \"Pressure helped you ship, but it cost you sleep\"). Body: under 70 words, second person (\"you\"), naming what supports and what contradicts the belief. Be explicit when it cannot be tested.",
       });
       const insight = makeInsight(raw, pool);
       s.insights.push(insight);
       const gap = {
         id: uuid(),
         belief,
-        finding: insight.body + " " + insight.caveat,
+        headline: insight.title,
+        finding: insight.body,
+        caveat: insight.caveat || undefined,
         insightId: insight.id,
       };
       s.gaps.push(gap);
@@ -510,7 +512,7 @@ export function createApi(
         correctionType: data.type,
         records: inputRecords(pool),
         instruction:
-          "Reconsider the conclusion. Revise, defend with evidence, or withdraw. The user note is context, not a source quote.",
+          "Reconsider the conclusion in light of the person's note. Revise, defend with evidence, or withdraw. The note is context, not a source quote. explanation: under 70 words, addressed to them as \"you\". If you revise, give the insight a new short sentence-case title that reflects the revision.",
       });
       const updated = makeInsight(r.insight, pool, old.id, {
         status:
@@ -554,7 +556,7 @@ export function createApi(
         records: inputRecords(pool),
         userContext: s.context,
         instruction:
-          "Answer the question. Cite real records. If insufficient, return no IDs only with thin confidence and explicitly explain why.",
+          "Answer the question directly, speaking to the person as \"you\". Lead with the answer in one sentence, then up to two short supporting paragraphs separated by a blank line (under 150 words in total). Cite real records. If insufficient, return no IDs only with thin confidence and explicitly explain why.",
       });
       const evidence = resolveEvidence(r.ids, pool, {
         empty: r.confidence === "thin",
@@ -616,7 +618,7 @@ export function createApi(
         profile: s.profile,
         records: inputRecords(pool),
         instruction:
-          "Write an honest first-person year story only from these shareable records. Do not speculate about other events or rely on prior analysis. Every chapter must cite exact evidence IDs.",
+          "Write an honest first-person year story only from these shareable records. Headings and the title are short and in sentence case. Do not speculate about other events or rely on prior analysis. Every chapter must cite exact evidence IDs.",
       });
       for (const c of r.chapters) resolveEvidence(c.ids, pool);
       const story = {

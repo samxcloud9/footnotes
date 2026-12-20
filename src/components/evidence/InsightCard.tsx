@@ -34,7 +34,7 @@ export function InsightCard({ insight, index, onInspect, onCorrect, onChallenge,
       {layout === 'row' && <span className="index pt-2">{String(index).padStart(2, '0')}</span>}
       <div>
         <div className="mb-3 flex flex-wrap items-center gap-3">
-          <span className="label text-ink/60">{kindLabel[insight.kind]}</span>
+          <span className="label text-ink/70">{kindLabel[insight.kind]}</span>
           <ConfidenceStamp confidence={insight.confidence} />
           {status && <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-moss">· {status === 'challenged' ? 'You challenged this' : status === 'corrected' ? 'You corrected this' : status}</span>}
         </div>

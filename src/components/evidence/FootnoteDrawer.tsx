@@ -1,5 +1,6 @@
 import { CalendarDays, FileText, Lock, NotebookPen, Receipt, ScanSearch, Activity, Users, MessageSquareWarning } from 'lucide-react';
 import type { Evidence, SourceKind } from '../../types/domain';
+import { cleanExcerpt } from '../../lib/text';
 
 const icon: Record<SourceKind, typeof FileText> = {
   journal: NotebookPen, calendar: CalendarDays, expenses: Receipt, activity: Activity, 'project-log': FileText, retro: Users, other: FileText,
@@ -38,7 +39,7 @@ export function FootnoteDrawer({ id, open, evidence, onInspect, onCorrect, onDar
               const Icon = icon[e.sourceKind] ?? FileText;
               return (
                 <li key={e.id} className={`slip slip-torn px-4 pt-3.5 ${open ? 'animate-slip' : ''}`} style={{ animationDelay: `${120 + i * 80}ms`, rotate: `${(i % 2 ? 0.4 : -0.5)}deg` }}>
-                  <div className="flex items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-ink/65">
+                  <div className="flex items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-ink/70">
                     <span className="flex min-w-0 items-center gap-1.5">
                       <span className="font-serif text-xl normal-case not-italic leading-none text-ember-deep">{sup(i + 1)}</span>
                       <Icon size={13} aria-hidden className="shrink-0" />
@@ -53,10 +54,10 @@ export function FootnoteDrawer({ id, open, evidence, onInspect, onCorrect, onDar
                       <span className="sr-only">This evidence is private. It informed the insight but is never shown or shared.</span>
                     </div>
                   ) : (
-                    <blockquote className="voice mt-2 text-[1.0625rem] leading-snug">“{e.excerpt}”</blockquote>
+                    <blockquote className="voice mt-2 text-[1.0625rem] leading-snug">“{cleanExcerpt(e.excerpt, e.date)}”</blockquote>
                   )}
                   <div className="mt-3 flex items-center justify-between gap-2 border-t border-dashed border-ink/25 pt-2">
-                    <span className="font-mono text-[11px] text-ink/55">{e.locator}</span>
+                    <span className="font-mono text-[11px] text-ink/70">{e.locator}</span>
                     <span className="flex gap-1">
                       {onInspect && !e.private && (
                         <button onClick={() => onInspect(e)} className="inline-flex min-h-[36px] items-center gap-1 rounded-slip px-2 text-xs font-semibold hover:bg-ink/10" aria-label={`Inspect evidence ${i + 1}`}>

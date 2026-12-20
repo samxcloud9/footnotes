@@ -14,6 +14,7 @@ import type {
   TimelineEvent,
   YearOverview,
 } from "../types/domain";
+import { isShort, splitLead } from "../lib/text";
 
 /** Screen 1 — annual overview and interactive timeline. */
 export function MyYear() {
@@ -67,6 +68,17 @@ export function MyYearView({
     .filter(Boolean) as Evidence[];
   const [headlineOpen, setHeadlineOpen] = useState(false);
   const headlineControls = useId();
+  // Long AI copy is never set at display size: a short lead (if any) in serif, the rest in body.
+  const footnote = splitLead(year.footnote);
+  const trigger = headlineEvidence.length > 0 && (
+    <EvidenceTrigger
+      count={headlineEvidence.length}
+      expanded={headlineOpen}
+      onToggle={() => setHeadlineOpen(!headlineOpen)}
+      controls={headlineControls}
+      size="sm"
+    />
+  );
   const highlighted = [...new Set(insights.flatMap((i) => i.months ?? []))];
   const m = month !== null ? year.months[month] : null;
   const [monthOpen, setMonthOpen] = useState(false);
@@ -92,25 +104,31 @@ export function MyYearView({
         className="grid gap-10 border-t border-ink pb-16 pt-8 lg:grid-cols-2"
       >
         <div>
-          <p className="label mb-4 text-ink/60">( The headline )</p>
-          <p className="font-display text-[clamp(1.75rem,3.6vw,3.25rem)] font-extrabold leading-[1] tracking-[-0.035em] text-ink/45 line-through decoration-ink/40 decoration-2">
-            {year.headline}
-          </p>
+          <p className="label mb-4 text-ink/70">( The headline )</p>
+          {isShort(year.headline) ? (
+            <p className="font-display text-[clamp(1.75rem,3.6vw,3.25rem)] font-extrabold leading-[1] tracking-[-0.035em] text-ink/70 line-through decoration-ink/50 decoration-2">
+              {year.headline}
+            </p>
+          ) : (
+            <p className="max-w-[52ch] text-xl font-semibold leading-snug text-ink/75">
+              {year.headline}
+            </p>
+          )}
         </div>
         <div>
           <p className="label mb-4 text-ember-deep">( The footnote )</p>
-          <p className="voice text-[clamp(1.9rem,3.8vw,3.5rem)] leading-[1.02]">
-            {year.footnote}
-            {headlineEvidence.length > 0 && (
-              <EvidenceTrigger
-                count={headlineEvidence.length}
-                expanded={headlineOpen}
-                onToggle={() => setHeadlineOpen(!headlineOpen)}
-                controls={headlineControls}
-                size="sm"
-              />
-            )}
-          </p>
+          {footnote.lead && (
+            <p className="voice text-[clamp(1.9rem,3.8vw,3.5rem)] leading-[1.04]">
+              {footnote.lead}
+              {!footnote.rest && trigger}
+            </p>
+          )}
+          {footnote.rest && (
+            <p className={`max-w-[58ch] text-lg leading-relaxed text-ink/85 ${footnote.lead ? "mt-4" : ""}`}>
+              {footnote.rest}
+              {trigger}
+            </p>
+          )}
           <FootnoteDrawer
             id={headlineControls}
             open={headlineOpen}
@@ -150,7 +168,7 @@ export function MyYearView({
           <h2 id="ribbon" className="h2">
             Month by month
           </h2>
-          <p className="font-mono text-xs text-ink/60">
+          <p className="font-mono text-xs text-ink/70">
             Height = relative number of dated entries · activity is not energy ·{" "}
             <span className="text-ember">*</span> = an insight
           </p>
@@ -168,7 +186,7 @@ export function MyYearView({
           >
             <p className="display text-[clamp(3.5rem,8vw,6rem)]">{m.label}</p>
             <div>
-              <p className="h3">
+              <p className={isShort(m.headline) ? "h3" : "max-w-[60ch] text-xl font-semibold leading-snug"}>
                 {m.headline}
                 {monthEvidence.length > 0 && (
                   <EvidenceTrigger
@@ -186,11 +204,11 @@ export function MyYearView({
                 evidence={monthEvidence}
               />
               {m.footnote && (
-                <p className="voice mt-2 text-2xl text-ink/80">
+                <p className={`voice mt-2 text-ink/85 ${isShort(m.footnote) ? "text-2xl" : "max-w-[60ch] text-xl leading-snug"}`}>
                   * {m.footnote}
                 </p>
               )}
-              <div className="mt-4 flex gap-6 font-mono text-xs uppercase tracking-[0.12em] text-ink/60">
+              <div className="mt-4 flex gap-6 font-mono text-xs uppercase tracking-[0.12em] text-ink/70">
                 <span>{m.recordCount ?? 0} entries</span>
                 <span>Energy not measured</span>
               </div>
@@ -264,7 +282,7 @@ function Stat({
           />
         )}
       </p>
-      <p className="label mt-2 text-[0.6875rem] text-ink/60">{stat.label}</p>
+      <p className="label mt-2 text-[0.6875rem] text-ink/70">{stat.label}</p>
       <FootnoteDrawer id={id} open={open} evidence={evidence} />
     </div>
   );
@@ -287,7 +305,7 @@ function EventRow({ e, evidence }: { e: TimelineEvent; evidence: Evidence[] }) {
       />
       <time
         dateTime={e.date}
-        className="font-mono text-xs uppercase tracking-[0.14em] text-ink/60"
+        className="font-mono text-xs uppercase tracking-[0.14em] text-ink/70"
       >
         {new Date(e.date + "T00:00").toLocaleDateString(undefined, {
           month: "long",

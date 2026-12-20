@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { createApi } from "./api.mjs";
-import { parseSource, evidencePool, initialPrivacy } from "./data.mjs";
+import { parseSource, evidencePool, initialPrivacy, cleanExcerpt } from "./data.mjs";
 import { createGemini } from "./gemini.mjs";
 const insight = (id, title = "A supported observation") => ({
   kind: "pattern",
@@ -309,4 +309,33 @@ test("test-only provider: full API journey and negative checks; no test provider
     assert.equal((await a("/backup", "PUT", backup)).status, 200);
     assert.ok(!JSON.stringify(seen).includes("SECRET RAW"));
   });
+});
+
+test("evidence excerpts drop markdown markers and the repeated date line", () => {
+  assert.equal(
+    cleanExcerpt("## 2026-07-01\nShipped the importer. **Finally.**", "2026-07-01"),
+    "Shipped the importer. Finally.",
+  );
+  assert.equal(
+    cleanExcerpt("## 2026-07-01 Launch day\n- slept 4h\n- demo went fine", "2026-07-01"),
+    "Launch day slept 4h demo went fine",
+  );
+  assert.equal(cleanExcerpt("plain text row", undefined), "plain text row");
+});
+
+test("analysis runs at temperature 0 and prompts speak in the second person", async () => {
+  let sent;
+  const gemini = createGemini(
+    { GEMINI_API_KEY: "fake-test-key", GEMINI_MODEL: "gemini-test" },
+    async (_url, init) => {
+      sent = JSON.parse(init.body);
+      return new Response("{}", { status: 404 });
+    },
+  );
+  await assert.rejects(() => gemini.generate("analysis", {}));
+  assert.equal(sent.generationConfig.temperature, 0);
+  const sys = sent.systemInstruction.parts[0].text;
+  assert.match(sys, /second person/);
+  assert.match(sys, /sentence-case/);
+  assert.match(sys, /under 70 words/);
 });

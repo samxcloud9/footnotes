@@ -13,24 +13,35 @@ import { TrustCentre } from './screens/TrustCentre';
 import { navigate, useRoute } from './hooks/useRoute';
 import { getActiveSample, useEngineHealth } from './hooks/useAnalysis';
 import { useFootnotes } from './services/FootnotesProvider';
+import { ConfirmHost } from './components/ui/ConfirmHost';
 
 /** Composition root: routing, shell, assistant, onboarding. No data or business rules live here. */
 export default function App() {
   const route = useRoute();
-  const { version } = useFootnotes();
+  const { version, adapter } = useFootnotes();
   const health = useEngineHealth();
   const [ask, setAsk] = useState(false);
   const [tour, setTour] = useState(false);
   const [sample, setSample] = useState<string | null>(getActiveSample);
   useEffect(() => setSample(getActiveSample()), [version, route]);
+  // The tour is for a genuine first visit to an empty app only. Anyone arriving with data
+  // (a sample or an analysis they just ran) is marked onboarded instead of being interrupted.
   useEffect(() => {
     if (route === 'landing') return;
     let seen = false;
     try { seen = !!localStorage.getItem(ONBOARDED_KEY); } catch { /* */ }
-    if (!seen) setTour(true);
-  }, [route]);
+    if (seen) return;
+    let live = true;
+    adapter.listSources().then((sources) => {
+      if (!live) return;
+      try { if (localStorage.getItem(ONBOARDED_KEY)) return; } catch { /* */ }
+      if (sources.length || getActiveSample()) { try { localStorage.setItem(ONBOARDED_KEY, '1'); } catch { /* */ } return; }
+      setTour(true);
+    }).catch(() => { /* no tour when the server can't be reached */ });
+    return () => { live = false; };
+  }, [route, adapter]);
 
-  if (route === 'landing') return <Landing />;
+  if (route === 'landing') return <><Landing /><ConfirmHost /></>;
 
   const screen = {
     year: <MyYear />, discover: <Discover />, next: <NextYear />, story: <MyStory />, sources: <Sources />,
@@ -49,6 +60,7 @@ export default function App() {
       <div key={route} className="animate-[pagein_.6s_var(--ease)_both]">{screen}</div>
       <style>{'@keyframes pagein{from{opacity:0;transform:translateY(12px)}}'}</style>
       <Assistant key={version} open={ask} onClose={() => setAsk(false)} />
+      <ConfirmHost />
       <Onboarding open={tour} onClose={() => setTour(false)} onTrySample={() => navigate('guide')} />
     </AppShell>
   );

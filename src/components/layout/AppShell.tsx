@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { MessageCircle, ShieldCheck, LifeBuoy } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { MessageCircle, ShieldCheck, LifeBuoy, ChevronRight, ChevronLeft } from 'lucide-react';
 import { Logo } from '../brand/Logo';
 import { Asterisk } from '../brand/Asterisk';
 import { href, type Route } from '../../hooks/useRoute';
@@ -48,23 +48,10 @@ export function AppShell({ route, children, onOpenAssistant, sampleName, onExitS
             </button>
           </div>
         </div>
-        <nav aria-label="Primary" className="page-x -mb-px overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <ul className="flex min-w-max gap-6 border-b border-ink/15 sm:gap-9">
-            {[...primary, { r: 'guide' as Route, label: 'Guide' }, { r: 'trust' as Route, label: 'Trust' }].map(({ r, label }, i) => (
-              <li key={r} className={i >= primary.length ? 'md:hidden' : ''}>
-                <a href={href(r)} aria-current={route === r ? 'page' : undefined}
-                  className={`relative flex min-h-[44px] items-center gap-1.5 pb-px text-[0.9375rem] font-semibold transition-colors ${route === r ? 'text-ink' : 'text-ink/55 hover:text-ink'}`}>
-                  {route === r && <Asterisk size={11} className="text-ember" strokeWidth={2.4} />}
-                  {label}
-                  <span className={`absolute inset-x-0 bottom-0 h-[2px] origin-left bg-ink transition-transform duration-base ease-fn ${route === r ? 'scale-x-100' : 'scale-x-0'}`} />
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <PrimaryTabs route={route} />
       </header>
       <main id="main" className="page-x pb-32">{children}</main>
-      <footer className="page-x border-t border-ink/15 py-8 text-sm text-ink/60">
+      <footer className="page-x border-t border-ink/15 py-8 text-sm text-ink/75">
         <p className="max-w-3xl">Footnotes* can be wrong. Every insight shows its evidence, and you can correct or challenge any of it. Entries marked private are excluded from analysis and exports.</p>
       </footer>
     </div>
@@ -82,5 +69,60 @@ export function PageHeader({ label, index, title, voice, dek, aside }: { label: 
       </div>
       {aside}
     </div>
+  );
+}
+
+/**
+ * Primary tabs. On narrow screens the row scrolls sideways: edge fades and a chevron show there is
+ * more, tap targets stay 44px, and the active tab is scrolled into view on every route change.
+ */
+function PrimaryTabs({ route }: { route: Route }) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+  const tabs = [...primary, { r: 'guide' as Route, label: 'Guide' }, { r: 'trust' as Route, label: 'Trust' }];
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const update = () => setEdges({ left: el.scrollLeft > 4, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 });
+    const active = el.querySelector<HTMLElement>('[aria-current="page"]');
+    if (active) {
+      const target = active.offsetLeft - (el.clientWidth - active.offsetWidth) / 2;
+      el.scrollTo({ left: Math.max(0, target), behavior: 'auto' });
+    }
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => { el.removeEventListener('scroll', update); window.removeEventListener('resize', update); };
+  }, [route]);
+  const nudge = (dir: 1 | -1) => scroller.current?.scrollBy({ left: dir * scroller.current.clientWidth * 0.6, behavior: 'smooth' });
+  return (
+    <nav aria-label="Primary" className="relative -mb-px">
+      <div ref={scroller} className="page-x overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <ul className="flex min-w-max gap-6 border-b border-ink/15 sm:gap-9">
+          {tabs.map(({ r, label }, i) => (
+            <li key={r} className={i >= primary.length ? 'md:hidden' : ''}>
+              <a href={href(r)} aria-current={route === r ? 'page' : undefined}
+                className={`relative flex min-h-[44px] items-center gap-1.5 pb-px text-[0.9375rem] font-semibold transition-colors ${route === r ? 'text-ink' : 'text-ink/70 hover:text-ink'}`}>
+                {route === r && <Asterisk size={11} className="text-ember" strokeWidth={2.4} />}
+                {label}
+                <span className={`absolute inset-x-0 bottom-0 h-[2px] origin-left bg-ink transition-transform duration-base ease-fn ${route === r ? 'scale-x-100' : 'scale-x-0'}`} />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {edges.left && (
+        <button type="button" onClick={() => nudge(-1)} tabIndex={-1} aria-hidden
+          className="absolute inset-y-0 left-0 flex w-12 items-center justify-start bg-gradient-to-r from-cream via-cream/90 to-transparent pl-1 text-ink/70 md:hidden">
+          <ChevronLeft size={18} />
+        </button>
+      )}
+      {edges.right && (
+        <button type="button" onClick={() => nudge(1)} tabIndex={-1} aria-hidden
+          className="absolute inset-y-0 right-0 flex w-12 items-center justify-end bg-gradient-to-l from-cream via-cream/90 to-transparent pr-1 text-ink/70 md:hidden">
+          <ChevronRight size={18} />
+        </button>
+      )}
+    </nav>
   );
 }

@@ -12,9 +12,9 @@ export default {
       colors: {
         cream: { DEFAULT: '#F2E6D2', deep: '#E9DAC0', light: '#F7EFE2' },
         ink: { DEFAULT: '#1B1A22', soft: '#26242E', line: 'rgba(27,26,34,0.18)' },
-        ember: { DEFAULT: '#E46826', deep: '#B84E16', light: '#F08A4F' },
+        ember: { DEFAULT: '#E46826', deep: '#9C4210', light: '#F08A4F' },
         moss: '#4F6B4A',
-        muted: 'rgba(27,26,34,0.64)',
+        muted: 'rgba(27,26,34,0.74)',
       },
       fontFamily: {
         display: ['"Bricolage Grotesque"', 'system-ui', 'sans-serif'],

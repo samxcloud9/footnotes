@@ -6,6 +6,7 @@ import { FootnoteDrawer } from "../components/evidence/FootnoteDrawer";
 import { ConfidenceStamp } from "../components/ui/Stamp";
 import { useFootnotes } from "../services/FootnotesProvider";
 import type { ChatMessage } from "../types/domain";
+import { chunkParagraph, paragraphs } from "../lib/text";
 
 const starters = [
   "Which months drained me most, and why?",
@@ -133,7 +134,7 @@ export function Assistant({
                 }
               }}
               placeholder="Which months drained me most?"
-              className="max-h-40 min-h-[44px] flex-1 resize-none bg-transparent px-2.5 py-2.5 text-base placeholder:text-ink/40 focus:outline-none"
+              className="max-h-40 min-h-[44px] flex-1 resize-none bg-transparent px-2.5 py-2.5 text-base placeholder:text-ink/60 focus:outline-none"
             />
             <button
               type="submit"
@@ -153,6 +154,18 @@ export function Assistant({
 function Bubble({ m }: { m: ChatMessage }) {
   const [open, setOpen] = useState(false);
   const id = useId();
+  // Split the answer into paragraphs; the evidence asterisk sits at the end of the last one.
+  const [body, limitation] = m.content.split(/\n\nEvidence limitation:\s*/);
+  const answer = paragraphs(body ?? "").flatMap((p) => chunkParagraph(p));
+  const trigger = m.evidence && m.evidence.length > 0 && (
+    <EvidenceTrigger
+      count={m.evidence.length}
+      expanded={open}
+      onToggle={() => setOpen(!open)}
+      controls={id}
+      size="sm"
+    />
+  );
   if (m.role === "user")
     return (
       <div className="ml-auto max-w-[85%] rounded-slip bg-ink px-4 py-3 text-cream">
@@ -161,18 +174,19 @@ function Bubble({ m }: { m: ChatMessage }) {
     );
   return (
     <div className="max-w-[96%]">
-      <p className="text-[1.0625rem] leading-relaxed">
-        {m.content}
-        {m.evidence && m.evidence.length > 0 && (
-          <EvidenceTrigger
-            count={m.evidence.length}
-            expanded={open}
-            onToggle={() => setOpen(!open)}
-            controls={id}
-            size="sm"
-          />
+      <div className="space-y-3 text-[1.0625rem] leading-relaxed">
+        {answer.map((p, k) => (
+          <p key={k}>
+            {p}
+            {k === answer.length - 1 && trigger}
+          </p>
+        ))}
+        {limitation && (
+          <p className="border-l-2 border-ink/40 pl-3 text-sm text-ink/80">
+            <b>Evidence limitation:</b> {limitation}
+          </p>
         )}
-      </p>
+      </div>
       {m.confidence && (
         <ConfidenceStamp confidence={m.confidence} className="mt-2" />
       )}
