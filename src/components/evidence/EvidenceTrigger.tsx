@@ -28,7 +28,7 @@ export const EvidenceTrigger = forwardRef<HTMLButtonElement, EvidenceTriggerProp
     >
       <span className={`absolute inset-1.5 rounded-full transition-[transform,background] duration-base ease-fn ${expanded ? 'scale-100 bg-ember/15' : 'scale-50 bg-transparent group-hover:scale-90 group-hover:bg-ember/10'}`} />
       <Asterisk size={px} state={expanded ? 'active' : 'rest'} className="relative transition-transform duration-base ease-fn group-hover:rotate-[22.5deg]" />
-      <span className={`absolute -right-0.5 top-0.5 font-mono text-[10px] font-medium leading-none tabular-nums ${expanded ? 'text-ember' : 'opacity-70'}`}>{count}</span>
+      <span className={`absolute -right-0.5 top-0.5 font-mono text-[10px] font-medium leading-none tabular-nums ${onDark ? (expanded ? 'text-ember' : 'text-cream') : expanded ? 'text-ember-deep' : 'text-ink'}`}>{count}</span>
     </button>
   );
 });
