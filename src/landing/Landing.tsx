@@ -7,6 +7,7 @@ import { Reveal, SplitHeadline } from '../components/ui/Reveal';
 import { AnalysisProgress } from '../components/ui/AnalysisProgress';
 import { EvidenceTrigger } from '../components/evidence/EvidenceTrigger';
 import { JournalHero } from '../components/hero/JournalHero';
+import { motion, useScroll, useSpring, useTransform } from 'motion/react';
 import { FaqList, FAQ } from '../screens/Guide';
 import { SAMPLE_PERSONAS, type SamplePersona } from '../samples/sampleInputs';
 import { useAnalysis } from '../hooks/useAnalysis';
@@ -68,24 +69,15 @@ function Nav() {
 
 function Hero() {
   const section = useRef<HTMLElement>(null);
-  const [open, setOpen] = useState(0);
-  useEffect(() => {
-    let raf = 0;
-    const on = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        const el = section.current; if (!el) return;
-        const r = el.getBoundingClientRect();
-        const travel = Math.max(r.height - innerHeight, innerHeight * 0.6);
-        setOpen(Math.max(0, Math.min(1, -r.top / travel)));
-      });
-    };
-    on(); window.addEventListener('scroll', on, { passive: true });
-    return () => { cancelAnimationFrame(raf); window.removeEventListener('scroll', on); };
-  }, []);
+  // Desktop pins the hero, so opening runs over the pinned stretch; on small screens it runs as the hero scrolls away.
+  const { scrollYProgress } = useScroll({ target: section, offset: ['start start', 'end end'] });
+  const { scrollYProgress: passing } = useScroll({ target: section, offset: ['start start', 'end start'] });
+  const progress = useTransform(() => (window.matchMedia('(min-width: 1024px)').matches ? scrollYProgress.get() : passing.get() * 2.2));
+  const open = useSpring(useTransform(progress, [0, 0.9], [0, 1], { clamp: true }), { stiffness: 70, damping: 20, mass: 0.9 });
+  const hint = useTransform(open, [0, 0.06], [1, 0]);
   return (
-    // Desktop: the hero pins for ~70% of a screen while scrolling opens the journal (CSS sticky, no JS pin).
-    <section id="hero" ref={section} aria-labelledby="hero-h" className="relative lg:h-[175svh]">
+    // Desktop: the hero pins for ~1.3 screens while scrolling opens the journal (CSS sticky, no JS pin).
+    <section id="hero" ref={section} aria-labelledby="hero-h" className="relative lg:h-[230svh]">
       <div className="relative overflow-hidden pt-20 lg:sticky lg:top-0 lg:h-[100svh]">
       <img src="/assets/leaf-shadow.webp" alt="" aria-hidden className="photo-blend pointer-events-none absolute inset-0 h-full w-full object-cover opacity-50" />
       <div className="page-x relative mx-auto grid max-w-page items-center gap-4 lg:h-[calc(100svh-5rem)] lg:grid-cols-[1.08fr_1fr]">
@@ -100,9 +92,11 @@ function Hero() {
             </div>
           </Reveal>
         </div>
-        <JournalHero open={open} className="relative -mx-[6vw] aspect-[4/3.4] sm:mx-0 lg:aspect-auto lg:h-[min(86svh,880px)]" />
+        <motion.div initial={{ opacity: 0, y: 48 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', visualDuration: 0.9, bounce: 0.1, delay: 0.2 }}>
+          <JournalHero open={open} className="relative -mx-[6vw] aspect-[4/3.6] sm:mx-0 lg:aspect-auto lg:h-[min(88svh,900px)]" />
+        </motion.div>
       </div>
-      <p aria-hidden className={`absolute bottom-6 left-1/2 hidden -translate-x-1/2 font-mono text-[11px] uppercase tracking-[0.22em] text-ink/70 transition-opacity duration-base lg:block ${open > 0.05 ? 'opacity-0' : 'opacity-100'}`}>Scroll to open</p>
+      <motion.p aria-hidden style={{ opacity: hint }} className="absolute bottom-6 left-1/2 hidden -translate-x-1/2 font-mono text-[11px] uppercase tracking-[0.22em] text-ink/70 lg:block">Scroll to open · drag to turn</motion.p>
       </div>
     </section>
   );

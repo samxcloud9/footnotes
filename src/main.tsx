@@ -1,4 +1,5 @@
 import { StrictMode } from 'react';
+import { MotionConfig } from 'motion/react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import { FootnotesProvider } from './services/FootnotesProvider';
@@ -13,8 +14,10 @@ const adapter = createHttpAdapter();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <FootnotesProvider adapter={adapter}>
-      <App />
-    </FootnotesProvider>
+    <MotionConfig reducedMotion="user">
+      <FootnotesProvider adapter={adapter}>
+        <App />
+      </FootnotesProvider>
+    </MotionConfig>
   </StrictMode>,
 );

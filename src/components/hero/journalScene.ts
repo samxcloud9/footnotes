@@ -1,39 +1,45 @@
 /**
  * Procedural 3D leather journal (three.js, no model file).
- * - Cover: leather texture + bump; strap and brass buckle; ember ribbon.
- * - Page block: page-edge texture on the sides, cream paper on top.
- * - Inside page: canvas texture with a ruled page and the ember asterisk.
- * Interaction: pointer tilts the book (glide, not snap); `setOpen(0..1)` swings the cover.
- * Renders on demand: the loop stops when everything has settled (no idle animation).
+ * Opening is one progress value 0..1, driven from outside (Motion scroll spring):
+ *   0.00-0.18 the strap unwraps from the fore-edge
+ *   0.12-0.55 the front cover swings over
+ *   0.45-1.00 a few pages turn, curling as they go, to land on the spread
+ * The book can be dragged to spin and tilts toward the pointer; it glides back when let go.
+ * The render loop only runs while the canvas is on screen.
  */
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import {
+  W, H, COVER_T, BLOCK_T, TT, OVERHANG, PAGE_W, PAGE_H, SHEETS,
+  blankPage, buckleGeometry, coverGeometry, endpaper, endpaperGeometry, journalPage, ribbonGeometry, titlePage, TurningPage,
+} from './journalParts';
 
 export interface JournalScene {
   setOpen(v: number): void;
-  setPointer(x: number, y: number): void; // -1..1
+  setIntro(v: number): void;
+  setPointer(x: number, y: number): void;
   resize(): void;
   dispose(): void;
 }
 
-const W = 3.0, H = 4.0, COVER_T = 0.06, BLOCK_T = 0.42;
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+const span = (v: number, a: number, b: number) => clamp01((v - a) / (b - a));
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const COVER_REST = Math.PI - Math.asin((BLOCK_T + COVER_T) / W);
+const STRAP_R = TT / 2 + 0.016;
+const STRAP_W = 0.46;
+const STRAP_FRONT = 1.05;
+const PAPER_TINT = 0xd9ccb4;
+const STRAP_REST = Math.PI - Math.atan((STRAP_R * 2) / STRAP_FRONT);
 
-function pageTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 768; c.height = 1024;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#F4EBDB'; g.fillRect(0, 0, c.width, c.height);
-  // paper fibres
-  for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(120,100,70,${Math.random() * 0.05})`; g.fillRect(Math.random() * c.width, Math.random() * c.height, 1 + Math.random() * 2, 1); }
-  g.strokeStyle = 'rgba(27,26,34,0.12)'; g.lineWidth = 2;
-  for (let y = 210; y < 960; y += 46) { g.beginPath(); g.moveTo(80, y); g.lineTo(700, y); g.stroke(); }
-  // the asterisk, large, ember
-  g.save(); g.translate(384, 520); g.strokeStyle = '#E46826'; g.lineCap = 'round'; g.lineWidth = 26;
-  for (let i = 0; i < 8; i++) { g.rotate(Math.PI / 4); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, i % 2 ? -150 : -175); g.stroke(); }
-  g.restore();
-  g.fillStyle = '#1B1A22'; g.font = '600 34px "Chivo Mono", monospace'; g.textAlign = 'center';
-  g.fillText('( YOUR YEAR, IN FOOTNOTES )', 384, 140);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  return t;
+function leatherMaterial(load: () => THREE.Texture, repeat: [number, number], offset: [number, number], tint: number) {
+  const map = load(); map.colorSpace = THREE.SRGBColorSpace;
+  const bump = load(); bump.colorSpace = THREE.NoColorSpace;
+  for (const t of [map, bump]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.repeat.set(...repeat); t.offset.set(...offset); }
+  return new THREE.MeshPhysicalMaterial({
+    map, bumpMap: bump, bumpScale: 1.4, color: tint, roughness: 0.58, metalness: 0,
+    sheen: 0.4, sheenColor: new THREE.Color(0x8a5a3a), sheenRoughness: 0.6, clearcoat: 0.15, clearcoatRoughness: 0.55,
+  });
 }
 
 export function createJournalScene(canvas: HTMLCanvasElement, assets: { leather: string; edges: string }, onReady?: () => void): JournalScene {
@@ -41,114 +47,277 @@ export function createJournalScene(canvas: HTMLCanvasElement, assets: { leather:
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.3;
+  renderer.toneMappingExposure = 1.15;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-  camera.position.set(0, 0.6, 13);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environment = env;
+  scene.environmentIntensity = 0.55;
 
-  scene.add(new THREE.HemisphereLight(0xfff3e0, 0x3a3026, 1.0));
-  const key = new THREE.DirectionalLight(0xffe2c0, 2.4);
-  key.position.set(-4, 6, 7); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 6;
-  Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 });
+  const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
+
+  scene.add(new THREE.HemisphereLight(0xfff1dc, 0x3b2f24, 0.7));
+  const key = new THREE.DirectionalLight(0xffe0bc, 2.6);
+  key.position.set(-5, 7, 9);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.radius = 8;
+  key.shadow.bias = -0.0004;
+  key.shadow.normalBias = 0.02;
+  Object.assign(key.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 30 });
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0xe46826, 0.5); rim.position.set(6, -2, -4); scene.add(rim);
+  const rim = new THREE.DirectionalLight(0xe46826, 0.9);
+  rim.position.set(7, -1, -5);
+  scene.add(rim);
 
+  // ── textures ──
   const loader = new THREE.TextureLoader();
-  let pending = 2;
-  const done = () => { if (--pending === 0) { onReady?.(); kick(); } };
-  const leather = loader.load(assets.leather, done, undefined, done);
-  leather.colorSpace = THREE.SRGBColorSpace; leather.wrapS = leather.wrapT = THREE.RepeatWrapping; leather.anisotropy = 8;
-  const edges = loader.load(assets.edges, done, undefined, done);
-  edges.colorSpace = THREE.SRGBColorSpace; edges.wrapS = THREE.RepeatWrapping;
+  let pending = 7;
+  const loaded = () => { if (--pending === 0) { onReady?.(); kick(); } };
+  const loadLeather = () => loader.load(assets.leather, loaded, undefined, loaded);
+  const edges = loader.load(assets.edges, loaded, undefined, loaded);
+  edges.colorSpace = THREE.SRGBColorSpace;
+  edges.wrapS = THREE.RepeatWrapping;
 
-  const leatherMat = new THREE.MeshStandardMaterial({ map: leather, bumpMap: leather, bumpScale: 0.6, roughness: 0.62, metalness: 0.05, color: 0xffffff });
-  const paperMat = new THREE.MeshStandardMaterial({ color: 0xf1e6d2, roughness: 0.95 });
-  const edgeMat = new THREE.MeshStandardMaterial({ map: edges, roughness: 0.95 });
-  const pageMat = new THREE.MeshStandardMaterial({ map: pageTexture(), roughness: 0.92 });
-  const brass = new THREE.MeshStandardMaterial({ color: 0xb08d57, metalness: 0.85, roughness: 0.32 });
-  const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xe46826, roughness: 0.55 });
+  const pages = { title: titlePage(), journal: journalPage(), endpaper: endpaper(), blanks: Array.from({ length: SHEETS }, (_, i) => blankPage(3 + i * 13)) };
+  const canvasTextures: THREE.Texture[] = [pages.title, pages.journal, pages.endpaper, ...pages.blanks];
+  // Redraw the printed pages once the brand fonts are in.
+  document.fonts?.ready.then(() => {
+    for (const [tex, make] of [[pages.title, titlePage], [pages.journal, journalPage]] as const) {
+      const fresh = make();
+      (tex.image as HTMLCanvasElement).getContext('2d')!.drawImage(fresh.image as HTMLCanvasElement, 0, 0);
+      tex.needsUpdate = true;
+      fresh.dispose();
+    }
+    kick();
+  });
 
-  const book = new THREE.Group();
-  scene.add(book);
+  // ── materials ──
+  const leatherMat = leatherMaterial(loadLeather, [1 / W, 1 / H], [0, 0.5], 0xc89a78);   // extruded covers: UVs in book units
+  const spineMat = leatherMaterial(loadLeather, [0.18, 1], [0, 0], 0xb88a68);
+  const strapMat = leatherMaterial(loadLeather, [0.35, 0.12], [0.3, 0.2], 0xa77a58);
+  const edgeMat = new THREE.MeshStandardMaterial({ map: edges, color: 0xf2e6cf, roughness: 0.95 });
+  const paperTop = new THREE.MeshStandardMaterial({ map: pages.title, color: PAPER_TINT, roughness: 0.9 });
+  const paperPlain = new THREE.MeshStandardMaterial({ color: 0xefe3cc, roughness: 0.95 });
+  const endMat = new THREE.MeshStandardMaterial({ map: pages.endpaper, color: PAPER_TINT, roughness: 0.9, side: THREE.BackSide });
+  const brass = new THREE.MeshPhysicalMaterial({ color: 0xc9a063, metalness: 1, roughness: 0.28, clearcoat: 0.4 });
+  const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xe46826, roughness: 0.48, side: THREE.DoubleSide });
+  const stitchMat = new THREE.LineDashedMaterial({ color: 0xd9b98f, dashSize: 0.05, gapSize: 0.04, transparent: true, opacity: 0.7 });
 
-  // back cover
-  const back = new THREE.Mesh(new THREE.BoxGeometry(W + 0.12, H + 0.12, COVER_T), leatherMat);
-  back.position.z = -BLOCK_T / 2 - COVER_T / 2; back.castShadow = true; book.add(back);
-  // spine
-  const spine = new THREE.Mesh(new THREE.BoxGeometry(COVER_T, H + 0.12, BLOCK_T + COVER_T * 2), leatherMat);
-  spine.position.x = -(W + 0.12) / 2; book.add(spine);
-  // page block: sides use edge texture, top face uses paper
-  const blockMats = [edgeMat, edgeMat, edgeMat, edgeMat, pageMat, paperMat];
-  const block = new THREE.Mesh(new THREE.BoxGeometry(W - 0.08, H - 0.1, BLOCK_T), blockMats);
-  block.position.x = 0.02; block.castShadow = true; book.add(block);
+  // ── assembly ──
+  const tilt = new THREE.Group();      // pointer tilt, drag spin, idle float
+  const book = new THREE.Group();      // slides right as it opens so the spread stays centred
+  scene.add(tilt); tilt.add(book);
 
-  // front cover on a hinge at the spine
+  const coverGeo = coverGeometry();
+  const back = new THREE.Mesh(coverGeo, leatherMat);
+  back.position.set(-W / 2, 0, -BLOCK_T / 2 - COVER_T);
+  back.castShadow = back.receiveShadow = true;
+  book.add(back);
+
+  const spine = new THREE.Mesh(new THREE.CylinderGeometry(TT / 2, TT / 2, H, 28, 1, true, Math.PI, Math.PI), spineMat);
+  spine.position.x = -W / 2;
+  spine.castShadow = true;
+  book.add(spine);
+  const spineInner = new THREE.Mesh(new THREE.CylinderGeometry(TT / 2 - 0.02, TT / 2 - 0.02, H - 0.02, 28, 1, true, Math.PI, Math.PI), new THREE.MeshStandardMaterial({ color: 0x2a2018, roughness: 0.9, side: THREE.BackSide }));
+  spineInner.position.x = -W / 2;
+  book.add(spineInner);
+
+  const block = new THREE.Mesh(new THREE.BoxGeometry(PAGE_W, PAGE_H, BLOCK_T - 0.01), [edgeMat, paperPlain, edgeMat, edgeMat, paperTop, paperPlain]);
+  block.position.set(-W / 2 + 0.04 + PAGE_W / 2, 0, 0);
+  block.castShadow = block.receiveShadow = true;
+  book.add(block);
+
+  // front cover on a hinge at the top of the spine
   const hinge = new THREE.Group();
-  hinge.position.set(-(W + 0.12) / 2, 0, BLOCK_T / 2 + COVER_T / 2);
+  hinge.position.set(-W / 2, 0, BLOCK_T / 2);
   book.add(hinge);
-  const front = new THREE.Mesh(new THREE.BoxGeometry(W + 0.12, H + 0.12, COVER_T), [leatherMat, leatherMat, leatherMat, leatherMat, leatherMat, paperMat]);
-  front.position.x = (W + 0.12) / 2; front.castShadow = true; hinge.add(front);
-  // strap + buckle on the cover's right edge
-  const strap = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.42, 0.04), leatherMat);
-  strap.position.set(W + 0.12 - 0.35, 0, COVER_T / 2 + 0.02); hinge.add(strap);
-  const buckle = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.035, 12, 32), brass);
-  buckle.scale.set(1, 1.3, 1); buckle.position.set(W + 0.12 - 0.55, 0, COVER_T / 2 + 0.06); hinge.add(buckle);
-  // ribbon hanging from the top of the page block
-  const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.6, 0.01), ribbonMat);
-  ribbon.position.set(0.7, H / 2 + 0.55, 0); ribbon.rotation.z = -0.12; book.add(ribbon);
+  const front = new THREE.Mesh(coverGeo, leatherMat);
+  front.castShadow = front.receiveShadow = true;
+  hinge.add(front);
+  const frontEnd = new THREE.Mesh(endpaperGeometry(), endMat);
+  frontEnd.position.z = -0.002;
+  hinge.add(frontEnd);
+  const inset = 0.15;
+  const stitches = new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector2(inset, -H / 2 + inset), new THREE.Vector2(W - inset, -H / 2 + inset),
+    new THREE.Vector2(W - inset, H / 2 - inset), new THREE.Vector2(inset, H / 2 - inset), new THREE.Vector2(inset, -H / 2 + inset),
+  ]), stitchMat);
+  stitches.computeLineDistances();
+  stitches.position.z = COVER_T + 0.003;
+  hinge.add(stitches);
+  // buckle tab riveted to the cover
+  const tab = new THREE.Mesh(new THREE.BoxGeometry(0.5, STRAP_W - 0.06, 0.025), strapMat);
+  tab.position.set(W - 0.98, 0, COVER_T + 0.013);
+  tab.castShadow = true;
+  hinge.add(tab);
+  const buckle = new THREE.Mesh(buckleGeometry(), brass);
+  buckle.position.set(W - 0.72, 0, COVER_T + 0.03);
+  buckle.castShadow = true;
+  hinge.add(buckle);
+  const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.4, 8), brass);
+  pin.position.set(W - 0.72, 0, COVER_T + 0.06);
+  hinge.add(pin);
 
-  // soft contact shadow plane
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.ShadowMaterial({ opacity: 0.18 }));
-  ground.position.z = -BLOCK_T / 2 - COVER_T - 0.02; ground.receiveShadow = true; book.add(ground);
+  // strap: fixed to the back, wraps the fore-edge, threads the buckle; pivots off the back edge to unwrap
+  const strap = new THREE.Group();
+  strap.position.set(W / 2, 0, -STRAP_R);
+  book.add(strap);
+  const wrap = new THREE.Mesh(new THREE.CylinderGeometry(STRAP_R, STRAP_R, STRAP_W, 24, 1, true, 0, Math.PI), strapMat);
+  wrap.position.z = STRAP_R;
+  wrap.castShadow = true;
+  strap.add(wrap);
+  const strapFront = new THREE.Mesh(new THREE.BoxGeometry(STRAP_FRONT, STRAP_W, 0.028), strapMat);
+  strapFront.position.set(-STRAP_FRONT / 2, 0, STRAP_R * 2 - 0.002);
+  strapFront.castShadow = true;
+  strap.add(strapFront);
+  const strapBack = new THREE.Mesh(new THREE.BoxGeometry(0.7, STRAP_W, 0.028), strapMat);
+  strapBack.position.set(W / 2 - 0.35, 0, -STRAP_R - 0.012);
+  book.add(strapBack);
 
-  book.rotation.set(-0.3, 0.5, -0.06);
+  // turning sheets; the last one's back carries the journal page of the final spread
+  const sheets = pages.blanks.map((blank, i) => {
+    const page = new TurningPage();
+    const backTex = i === SHEETS - 1 ? pages.journal : blankPage(90 + i);
+    if (backTex !== pages.journal) canvasTextures.push(backTex);
+    backTex.wrapS = THREE.RepeatWrapping; backTex.repeat.x = -1; backTex.offset.x = 1;
+    const group = new THREE.Group();
+    group.position.set(-W / 2 + 0.04, 0, BLOCK_T / 2 + 0.002 + i * 0.0015);
+    const frontFace = new THREE.Mesh(page.geometry, new THREE.MeshStandardMaterial({ map: blank, color: PAPER_TINT, roughness: 0.92, side: THREE.FrontSide }));
+    const backFace = new THREE.Mesh(page.geometry, new THREE.MeshStandardMaterial({ map: backTex, color: PAPER_TINT, roughness: 0.92, side: THREE.BackSide }));
+    frontFace.castShadow = true;
+    frontFace.receiveShadow = backFace.receiveShadow = true;
+    group.add(frontFace, backFace);
+    group.visible = false;
+    book.add(group);
+    return { page, group, rest: COVER_REST - 0.012 * (i + 1) };
+  });
 
-  // state with glide easing (shown += (goal - shown) * k)
-  const goal = { open: 0, rx: 0, ry: 0, intro: 1 };
-  const shown = { open: 0, rx: 0, ry: 0, intro: 0 };
-  let raf = 0;
-  const frame = () => {
-    raf = 0;
-    let moving = false;
-    (Object.keys(goal) as (keyof typeof goal)[]).forEach((p) => {
-      const k = p === 'intro' ? 0.045 : 0.08; // intro: slow rise into focus (playbook)
-      const d = goal[p] - shown[p];
-      if (Math.abs(d) > 0.0005) { shown[p] += d * k; moving = true; } else shown[p] = goal[p];
-    });
-    const intro = 1 - shown.intro;
-    hinge.rotation.y = -shown.open * Math.PI * 0.82;
-    book.rotation.x = -0.42 + shown.rx * 0.1 + shown.open * 0.12 - intro * 0.5;
-    book.rotation.y = 0.42 + shown.ry * 0.22 - shown.open * 0.5 + intro * 0.9;
-    book.rotation.z = -0.08 + intro * 0.25;
-    book.position.set(shown.open * 1.35, -intro * 2.2, -intro * 3 - shown.open * 1.6);
-    renderer.render(scene, camera);
-    if (moving) raf = requestAnimationFrame(frame);
+  // bookmark ribbon: tucked in the block, out over the bottom edge, onto the table
+  const ribbon = new THREE.Mesh(ribbonGeometry([
+    new THREE.Vector3(0.75, -PAGE_H / 2 + 0.5, BLOCK_T / 2 - 0.03),
+    new THREE.Vector3(0.76, -PAGE_H / 2 - 0.02, BLOCK_T / 2 - 0.05),
+    new THREE.Vector3(0.8, -H / 2 - 0.28, BLOCK_T / 2 - 0.16),
+    new THREE.Vector3(0.88, -H / 2 - 0.62, -TT / 2 + 0.03),
+    new THREE.Vector3(0.98, -H / 2 - 1.05, -TT / 2 + 0.012),
+  ], 0.13), ribbonMat);
+  ribbon.castShadow = true;
+  book.add(ribbon);
+
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.22 }));
+  ground.position.z = -TT / 2 - 0.004;
+  ground.receiveShadow = true;
+  tilt.add(ground);
+
+  // ── state ──
+  const goal = { rx: 0, ry: 0, spin: 0 };
+  const shown = { rx: 0, ry: 0, spin: 0 };
+  const keys = ['rx', 'ry', 'spin'] as const;
+  let open = 0, intro = 0;
+  let dragging = false, dragX = 0, spinAtDrag = 0;
+  let visible = false;
+  const clock = new THREE.Clock();
+
+  const layout = () => {
+    strap.rotation.y = ease(span(open, 0, 0.18)) * STRAP_REST;
+    const coverT = ease(span(open, 0.12, 0.55));
+    hinge.rotation.y = -coverT * COVER_REST;
+    for (let i = 0; i < SHEETS; i++) {
+      const s = sheets[i];
+      const t = ease(span(open, 0.45 + i * 0.1, 0.72 + i * 0.09));
+      s.group.visible = t > 0.001;
+      if (s.group.visible) s.page.set(t, s.rest);
+    }
+    book.position.x = coverT * (W / 2 - OVERHANG - 0.55);
   };
-  const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
+
+  const frameCamera = () => {
+    const halfW = THREE.MathUtils.lerp(W * 0.72, W * 1.36, ease(span(open, 0.12, 0.6)));
+    const halfH = H * 0.78;
+    const vt = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const d = Math.max(halfH / vt, halfW / (vt * camera.aspect)) + 1.2;
+    camera.position.set(0, 0.3, d);
+    camera.lookAt(0, -0.1, 0);
+  };
+
+  const frame = () => {
+    const t = clock.getElapsedTime();
+    for (const k of keys) {
+      const d = goal[k] - shown[k];
+      shown[k] = Math.abs(d) > 0.0004 ? shown[k] + d * (dragging && k === 'spin' ? 0.35 : 0.075) : goal[k];
+    }
+    const settle = 1 - intro;
+    tilt.rotation.set(
+      -0.62 + shown.rx * 0.12 + open * 0.2 - settle * 0.6,
+      shown.ry * 0.2 + shown.spin + settle * 1.1 - open * 0.08,
+      -0.12 + open * 0.1 + settle * 0.35 + Math.sin(t * 0.6) * 0.012 * intro,
+      'XYZ',
+    );
+    tilt.position.set(0, Math.sin(t * 0.9) * 0.05 * intro - settle * 2.4, -settle * 4);
+    layout();
+    frameCamera();
+    renderer.render(scene, camera);
+  };
+
+  // Only animate while on screen; off screen, a state change renders one still frame.
+  const kick = () => { if (!visible) frame(); };
+  const io = new IntersectionObserver(([e]) => {
+    visible = e.isIntersecting;
+    renderer.setAnimationLoop(visible ? frame : null);
+  });
+  io.observe(canvas);
+
+  // drag sideways to spin; vertical moves still scroll the page on touch
+  const onDown = (e: PointerEvent) => { dragging = true; dragX = e.clientX; spinAtDrag = goal.spin; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; };
+  const onMove = (e: PointerEvent) => { if (dragging) goal.spin = spinAtDrag + ((e.clientX - dragX) / canvas.clientWidth) * Math.PI * 1.6; };
+  const onUp = (e: PointerEvent) => {
+    if (!dragging) return;
+    dragging = false; goal.spin = 0; canvas.style.cursor = 'grab';
+    if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+  };
+  canvas.addEventListener('pointerdown', onDown);
+  canvas.addEventListener('pointermove', onMove);
+  canvas.addEventListener('pointerup', onUp);
+  canvas.addEventListener('pointercancel', onUp);
+  canvas.style.cursor = 'grab';
+  canvas.style.touchAction = 'pan-y';
 
   const resize = () => {
     const { clientWidth: w, clientHeight: h } = canvas;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    // keep the whole book in frame on narrow screens (never cut mid-object)
-    camera.position.z = w / h < 0.8 ? 15 : w / h < 1.1 ? 12.5 : 11;
     camera.updateProjectionMatrix();
     kick();
   };
   resize();
 
   return {
-    setOpen(v) { goal.open = Math.max(0, Math.min(1, v)); kick(); },
-    setPointer(x, y) { goal.ry = x; goal.rx = y; kick(); },
+    setOpen(v) { open = clamp01(v); kick(); },
+    setIntro(v) { intro = clamp01(v); kick(); },
+    setPointer(x, y) { goal.ry = x; goal.rx = y; },
     resize,
     dispose() {
-      cancelAnimationFrame(raf);
-      scene.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose?.(); });
-      [leatherMat, paperMat, edgeMat, pageMat, brass, ribbonMat].forEach((m) => { m.map?.dispose(); m.dispose(); });
+      io.disconnect();
+      renderer.setAnimationLoop(null);
+      canvas.removeEventListener('pointerdown', onDown);
+      canvas.removeEventListener('pointermove', onMove);
+      canvas.removeEventListener('pointerup', onUp);
+      canvas.removeEventListener('pointercancel', onUp);
+      scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        m.geometry?.dispose?.();
+        const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
+        mats.forEach((mat) => {
+          const s = mat as THREE.MeshPhysicalMaterial;
+          s.map?.dispose(); s.bumpMap?.dispose(); mat.dispose();
+        });
+      });
+      [edges, env, ...canvasTextures].forEach((t) => t.dispose());
+      pmrem.dispose();
       renderer.dispose();
     },
   };
