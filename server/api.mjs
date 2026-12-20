@@ -431,7 +431,7 @@ export function createApi(
         belief,
         records: inputRecords(pool),
         instruction:
-          "Test the belief the person stated (it is quoted in `belief`) against supporting and contradictory evidence. Title: a short sentence-case verdict addressed to them, under 12 words (e.g. \"Pressure helped you ship, but it cost you sleep\"). Body: under 70 words, second person (\"you\"), naming what supports and what contradicts the belief. Be explicit when it cannot be tested.",
+          "Test the belief the person stated (it is quoted in `belief`) against supporting and contradictory evidence. Title: a short sentence-case verdict addressed to them, under 12 words (e.g. \"Pressure helped you ship, but it cost you sleep\"). Body: at most 3 sentences and under 70 words, second person (\"you\"), naming what supports and what contradicts the belief. Be explicit when it cannot be tested.",
       });
       const insight = makeInsight(raw, pool);
       s.insights.push(insight);

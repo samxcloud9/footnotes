@@ -339,3 +339,11 @@ test("analysis runs at temperature 0 and prompts speak in the second person", as
   assert.match(sys, /sentence-case/);
   assert.match(sys, /under 70 words/);
 });
+
+test("record IDs leaked into model prose are removed, ids fields kept", async () => {
+  const { scrubIds } = await import("./gemini.mjs");
+  const id = "c96446f6-2142-47c2-a5ca-a7028e0e7187";
+  const out = scrubIds({ body: `March was heavy (${id}, ${id}). Then calm.`, ids: [id] });
+  assert.equal(out.body, "March was heavy. Then calm.");
+  assert.deepEqual(out.ids, [id]);
+});
